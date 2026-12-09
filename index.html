@@ -757,7 +757,7 @@ const DEFAULT_SNAPSHOTS = {
   }
 };
 
-const PALETTE = ["#2563eb", "#0d9488", "#d97706", "#7c3aed", "#db2777", "#059669"];
+const PALETTE = ["#2563eb", "#0d9488", "#d97706", "#7c3aed", "#db2777", "#059669", "#ea580c", "#4f46e5", "#0284c7", "#65a30d"];
 const DEMO_CDN_PRIMARY = "https://cdn.jsdelivr.net/gh/luoliwoshang/annotation-test@main/assets/aloha-cups.mp4";
 const DEMO_CDN_FALLBACK = "https://cdn.jsdelivr.net/gh/luoliwoshang/embodied-intelligence-demo@main/public/assets/aloha-cups.mp4";
 const MAX_VIDEO_BYTES = 30 * 1024 * 1024; // 30 MB raw -> ~40 MB Base64
@@ -780,12 +780,54 @@ const state = {
 
 const el = (id) => document.getElementById(id);
 
-function colorForLabel(label, idx) {
-  const fixed = { grasp_cup: 0, pry_lid: 1, flip_lid: 2, retract: 3, "pick up": 0, pick_up: 0, place: 1, return: 2 };
-  if (label in fixed) return PALETTE[fixed[label] % PALETTE.length];
-  let hash = 0;
-  for (let i = 0; i < label.length; i++) hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
-  return PALETTE[(hash + idx) % PALETTE.length];
+function buildLabelColorMap(segments) {
+  const fixed = { grasp_cup: 0, pry_lid: 1, flip_lid: 2, retract: 3 };
+  const map = new Map();
+  let nextSlot = 0;
+  for (const seg of segments) {
+    const lbl = String(seg.label || "step");
+    if (!map.has(lbl)) {
+      if (lbl in fixed && segments.every((x) => String(x.label || "") in fixed)) {
+        map.set(lbl, PALETTE[fixed[lbl] % PALETTE.length]);
+      } else {
+        map.set(lbl, PALETTE[nextSlot % PALETTE.length]);
+        nextSlot++;
+      }
+    }
+  }
+  return map;
+}
+
+function parseFlexibleSeconds(val) {
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "string") {
+    const s = val.trim().replace(/s$/i, "");
+    if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+    const parts = s.split(":").map(Number);
+    if (parts.every(Number.isFinite)) {
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    }
+  }
+  return NaN;
+}
+
+function normalizeParsedOutput(parsed) {
+  const obj = Array.isArray(parsed) ? { summary: "", segments: parsed } : (parsed || {});
+  const rawList = obj.segments || obj.steps || obj.actions || obj.events || obj.clips;
+  if (!Array.isArray(rawList)) {
+    throw new Error("模型返回的 JSON 中未找到 segments（或 steps / actions）数组");
+  }
+  const segments = rawList.map((item, idx) => ({
+    start: parseFlexibleSeconds(item.start ?? item.start_time ?? item.startTime ?? 0),
+    end: parseFlexibleSeconds(item.end ?? item.end_time ?? item.endTime ?? 0),
+    label: String(item.label ?? item.action ?? item.step ?? item.name ?? item.category ?? `step_${idx + 1}`),
+    result: String(item.result ?? item.status ?? "成功")
+  })).filter((x) => Number.isFinite(x.start) && Number.isFinite(x.end));
+  return {
+    summary: String(obj.summary ?? obj.description ?? ""),
+    segments
+  };
 }
 
 function showBanner(type, html) {
@@ -1097,6 +1139,7 @@ function renderActiveResult() {
   usageStrip.innerHTML = pills.join("");
 
   const segs = Array.isArray(rec.result.segments) ? rec.result.segments : [];
+  const labelColors = buildLabelColorMap(segs);
   let allContiguous = segs.length > 0;
 
   segs.forEach((seg, i) => {
@@ -1105,7 +1148,8 @@ function renderActiveResult() {
     const totalSpan = Math.max(dur, segs[segs.length - 1]?.end || dur);
     const leftPct = (s / totalSpan) * 100;
     const widthPct = Math.max(1.2, ((e - s) / totalSpan) * 100);
-    const color = colorForLabel(String(seg.label || ""), i);
+    const lblStr = String(seg.label || `step_${i + 1}`);
+    const color = labelColors.get(lblStr) || PALETTE[i % PALETTE.length];
 
     const block = document.createElement("div");
     block.className = "seg-block";
@@ -1318,16 +1362,14 @@ async function runLiveInference() {
       usage = rawJson?.usage || {};
     }
 
-    if (!Array.isArray(parsed.segments)) {
-      throw new Error("模型返回的 JSON 中缺少 segments 数组");
-    }
+    const normalized = normalizeParsedOutput(parsed);
 
     state.liveResults[provAtStart] = {
       isLive: true,
       source: `实时调用成功 · ${el("modelInput").value.trim()} (${elapsed}s)`,
       elapsed,
       usage,
-      result: parsed
+      result: normalized
     };
 
     showBanner("ok", `调用成功（耗时 <strong>${elapsed}s</strong>），已在左侧更新可视化切点时间轴！`);
