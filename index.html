@@ -416,6 +416,36 @@
     .seg-row-active { background: #e0f2fe !important; }
     .tag-res-ok { color: #15803d; font-weight: 600; }
     .tag-res-fail { color: #b91c1c; font-weight: 600; }
+
+    /* Modal for Request Payload & Code Copy */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-panel {
+      background: var(--panel);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      width: 100%;
+      max-width: 880px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 20px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.28);
+    }
+    .modal-panel .code-box {
+      flex: 1;
+      max-height: 62vh;
+    }
   </style>
 </head>
 <body>
@@ -426,22 +456,22 @@
       <h1>具身视频动作切点 API 离线体验与请求生成器</h1>
       <p>单视频本地转 Base64 直连七牛云双协议端点（Gemini Vertex 原生视频 / 豆包 Seed 原生视频）· 一键复制留空 Base64 的标准请求体</p>
     </div>
-    <div class="badge-row">
+    <div class="badge-row" style="align-items:center;">
       <span class="badge">纯静态离线单页 · 零后端</span>
       <span class="badge">默认素材：ALOHA 双臂开杯盖 (MIT)</span>
-      <span class="badge">密钥与本地视频仅驻留浏览器内存</span>
+      <button type="button" class="btn btn-primary btn-sm" id="btnOpenModalTop" style="border-radius:999px;padding:5px 13px;">查看 / 复制请求体与代码</button>
     </div>
   </div>
 </header>
 
 <main class="container">
-  <!-- Left Column: Video + Schema + Prompt + Timeline Result -->
+  <!-- Left Column: Video + Immediately Below Timeline & Segments -->
   <section>
-    <!-- 1. Single Video Card -->
-    <div class="card">
+    <div class="card" style="margin-bottom:0;">
       <div class="card-header">
-        <h2 class="card-title">1. 单视频输入（自动转内存 Base64）</h2>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <h2 class="card-title">单视频预览与动作切点时间轴</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <span id="resultSourceTag" class="kpi-pill">预置实测快照</span>
           <button type="button" class="btn btn-outline btn-sm" id="btnResetDemo" style="display:none;">恢复默认双臂开杯盖示例</button>
           <label class="btn btn-outline btn-sm" for="fileInput" style="cursor:pointer;">选择本地 MP4 视频</label>
           <input type="file" id="fileInput" accept="video/mp4,video/quicktime,video/webm" style="display:none;" />
@@ -456,73 +486,11 @@
         <div class="video-meta" id="videoMetaText">正在加载默认公开示例视频 <strong>ALOHA 双臂开杯盖 (aloha-cups.mp4)</strong>…</div>
         <div style="font-size:11.5px;color:var(--muted);">支持将单个 <code>.mp4</code>（建议 ≤ 30 MB）直接拖拽到此框</div>
       </div>
-    </div>
 
-    <!-- 2. Cutpoint Schema & Prompt Card -->
-    <div class="card">
-      <div class="card-header">
-        <h2 class="card-title">2. 严肃动作切点定义与 Prompt</h2>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline btn-sm" id="btnTplCups">载入「双臂开杯盖」严肃切点模板</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnTplGeneric">载入通用自定义视频切点模板</button>
-        </div>
-      </div>
-
-      <div id="cupsSchemaBox">
-        <div class="hint-note" style="margin-top:0;">
-          <strong>预定义物理切点规范（ALOHA 双臂开杯盖 · 首尾无缝共享切点 <code>end == next.start</code>）：</strong>
-        </div>
-        <table class="schema-table">
-          <thead>
-            <tr>
-              <th style="width:125px;">阶段标签 (label)</th>
-              <th>起始触发事件 (start)</th>
-              <th>结束转换事件 (end)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><span class="slot-dot" style="background:#2563eb;"></span><code>grasp_cup</code></td>
-              <td>双臂从两侧静止位开始向中央透明小杯移动</td>
-              <td>左夹爪到达杯身且<strong>两指完全闭合夹稳杯身</strong>的时刻</td>
-            </tr>
-            <tr>
-              <td><span class="slot-dot" style="background:#0d9488;"></span><code>pry_lid</code></td>
-              <td><code>grasp_cup</code> 结束的同一时刻</td>
-              <td>右夹爪抵住杯盖边缘施力撬松后，<strong>开始脱离杯盖后撤</strong>的时刻</td>
-            </tr>
-            <tr>
-              <td><span class="slot-dot" style="background:#d97706;"></span><code>flip_lid</code></td>
-              <td><code>pry_lid</code> 结束的同一时刻（后撤翻腕调整姿态）</td>
-              <td>右夹爪二次靠近完成掀盖动作，<strong>张开并开始撤离杯口</strong>的时刻</td>
-            </tr>
-            <tr>
-              <td><span class="slot-dot" style="background:#7c3aed;"></span><code>retract</code></td>
-              <td><code>flip_lid</code> 结束的同一时刻</td>
-              <td>右夹爪退回右侧等待位置<strong>完全停止运动</strong>的时刻</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <label class="field-label" for="promptInput">发送给模型的切点标注 Prompt（上传你自己的视频后可直接按需修改步骤定义）：</label>
-      <textarea id="promptInput" rows="12"></textarea>
-    </div>
-
-    <!-- 3. Output Timeline & Segments Card -->
-    <div class="card" style="margin-bottom:0;">
-      <div class="card-header">
-        <h2 class="card-title">3. 动作切点时间轴与解析结果</h2>
-        <span id="resultSourceTag" class="kpi-pill">预置实测快照</span>
-      </div>
-
-      <div id="summaryBox" style="font-size:13px;background:#f8fafc;border-left:3px solid var(--brand);padding:8px 12px;border-radius:4px;margin-bottom:10px;"></div>
-
-      <div class="kpi-strip" id="usageStrip"></div>
-
+      <!-- Timeline directly below video -->
       <div class="timeline-wrap">
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
-          <strong>可视化切点轨道（点击任意色块自动跳秒播放对应区间）</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;flex-wrap:wrap;gap:6px;">
+          <strong>可视化切点轨道（点击任意色块或下方行自动跳秒播放对应区间）</strong>
           <span id="contiguityBadge" class="kpi-pill"></span>
         </div>
         <div class="timeline-track" id="timelineTrack">
@@ -533,10 +501,14 @@
         </div>
       </div>
 
-      <table class="schema-table" style="margin-top:12px;margin-bottom:0;">
+      <div class="kpi-strip" id="usageStrip"></div>
+
+      <div id="summaryBox" style="font-size:13px;background:#f8fafc;border-left:3px solid var(--brand);padding:8px 12px;border-radius:4px;margin-bottom:10px;"></div>
+
+      <table class="schema-table" style="margin-bottom:0;">
         <thead>
           <tr>
-            <th style="width:46px;">#</th>
+            <th style="width:42px;">#</th>
             <th>动作标签 (label)</th>
             <th>起止时间 (start ~ end)</th>
             <th>时长</th>
@@ -549,12 +521,13 @@
     </div>
   </section>
 
-  <!-- Right Column: Endpoint Config + Run Action + Copyable Request Payload -->
+  <!-- Right Column: Endpoint Config + Cutpoint Schema & Prompt -->
   <section>
-    <!-- 4. Model & Gateway Card -->
+    <!-- 1. Model & Gateway Card -->
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">4. 选择协议与发起调用</h2>
+        <h2 class="card-title">1. 选择协议与发起调用</h2>
+        <button type="button" class="btn btn-outline btn-sm" id="btnOpenModalCard">{ } 查看 / 复制请求体与代码</button>
       </div>
 
       <div class="provider-switch">
@@ -606,32 +579,89 @@
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
         <button type="button" class="btn btn-primary" id="btnRun">发起实测请求</button>
         <button type="button" class="btn btn-danger" id="btnCancel" style="display:none;">取消请求</button>
+        <button type="button" class="btn btn-outline" id="btnOpenModalAction">复制请求体 JSON / 代码</button>
         <span id="timerText" style="font-size:12.5px;color:var(--muted);"></span>
       </div>
     </div>
 
-    <!-- 5. Copyable Request Payload & Code Exporter -->
+    <!-- 2. Cutpoint Schema & Prompt Card -->
     <div class="card" style="margin-bottom:0;">
       <div class="card-header">
-        <h2 class="card-title">5. 请求体与调用代码复制</h2>
-        <button type="button" class="btn btn-primary btn-sm" id="btnCopyCode">一键复制当前内容</button>
+        <h2 class="card-title">2. 严肃动作切点定义与 Prompt</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" id="btnTplCups">载入「双臂开杯盖」严肃切点模板</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnTplGeneric">载入通用自定义视频切点模板</button>
+        </div>
       </div>
 
-      <div class="tabs">
-        <button type="button" class="tab-btn active" data-tab="json">请求体 JSON（Base64 留空）</button>
-        <button type="button" class="tab-btn" data-tab="python">Python 标准库示例</button>
-        <button type="button" class="tab-btn" data-tab="curl">cURL 命令</button>
-        <button type="button" class="tab-btn" data-tab="response">最近响应原始 JSON</button>
+      <div id="cupsSchemaBox">
+        <div class="hint-note" style="margin-top:0;">
+          <strong>预定义物理切点规范（ALOHA 双臂开杯盖 · 首尾无缝共享切点 <code>end == next.start</code>）：</strong>
+        </div>
+        <table class="schema-table">
+          <thead>
+            <tr>
+              <th style="width:125px;">阶段标签 (label)</th>
+              <th>起始触发事件 (start)</th>
+              <th>结束转换事件 (end)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="slot-dot" style="background:#2563eb;"></span><code>grasp_cup</code></td>
+              <td>双臂从两侧静止位开始向中央透明小杯移动</td>
+              <td>左夹爪到达杯身且<strong>两指完全闭合夹稳杯身</strong>的时刻</td>
+            </tr>
+            <tr>
+              <td><span class="slot-dot" style="background:#0d9488;"></span><code>pry_lid</code></td>
+              <td><code>grasp_cup</code> 结束的同一时刻</td>
+              <td>右夹爪抵住杯盖边缘施力撬松后，<strong>开始脱离杯盖后撤</strong>的时刻</td>
+            </tr>
+            <tr>
+              <td><span class="slot-dot" style="background:#d97706;"></span><code>flip_lid</code></td>
+              <td><code>pry_lid</code> 结束的同一时刻（后撤翻腕调整姿态）</td>
+              <td>右夹爪二次靠近完成掀盖动作，<strong>张开并开始撤离杯口</strong>的时刻</td>
+            </tr>
+            <tr>
+              <td><span class="slot-dot" style="background:#7c3aed;"></span><code>retract</code></td>
+              <td><code>flip_lid</code> 结束的同一时刻</td>
+              <td>右夹爪退回右侧等待位置<strong>完全停止运动</strong>的时刻</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      <p class="hint-note" id="codeHint">
-        已按工程对接习惯将视频 Base64 字符串留空（Gemini 为 <code>"data": ""</code>，豆包 Seed 为 <code>"url": "data:video/mp4;base64,"</code>），复制后在业务代码中直接拼入视频 Base64 即可。
-      </p>
-
-      <pre class="code-box" id="codePreview"></pre>
+      <label class="field-label" for="promptInput">发送给模型的切点标注 Prompt（上传你自己的视频后可直接按需修改步骤定义）：</label>
+      <textarea id="promptInput" rows="12"></textarea>
     </div>
   </section>
 </main>
+
+<!-- Request Payload & Code Exporter Modal -->
+<div class="modal-backdrop" id="codeModal" role="dialog" aria-modal="true" aria-labelledby="codeModalTitle">
+  <div class="modal-panel">
+    <div class="card-header" style="margin-bottom:8px;">
+      <h2 class="card-title" id="codeModalTitle">请求体与调用代码复制</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="btn btn-primary btn-sm" id="btnCopyCode">一键复制当前内容</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnCloseModal">关闭 ✕</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="json">请求体 JSON（Base64 留空）</button>
+      <button type="button" class="tab-btn" data-tab="python">Python 标准库示例</button>
+      <button type="button" class="tab-btn" data-tab="curl">cURL 命令</button>
+      <button type="button" class="tab-btn" data-tab="response">最近响应原始 JSON</button>
+    </div>
+
+    <p class="hint-note" id="codeHint" style="margin-top:0;">
+      已按工程对接习惯将视频 Base64 字符串留空（Gemini 为 <code>"data": ""</code>，豆包 Seed 为 <code>"url": "data:video/mp4;base64,"</code>），复制后在业务代码中直接拼入视频 Base64 即可。
+    </p>
+
+    <pre class="code-box" id="codePreview"></pre>
+  </div>
+</div>
 
 <script>
 const CUPS_PROMPT = `你是具身智能双臂机器人视频动作切点标注员。输入是一段俯视单视角视频（时长约8.0秒），时间以视频开头为0.0秒。
@@ -1383,6 +1413,24 @@ el("btnCopyCode").addEventListener("click", async () => {
   const old = btn.textContent;
   btn.textContent = "已复制到剪贴板 ✓";
   setTimeout(() => { btn.textContent = old; }, 1600);
+});
+
+function openCodeModal() {
+  updateCodePanel();
+  el("codeModal").classList.add("open");
+}
+function closeCodeModal() {
+  el("codeModal").classList.remove("open");
+}
+["btnOpenModalTop", "btnOpenModalCard", "btnOpenModalAction"].forEach((id) => {
+  el(id).addEventListener("click", openCodeModal);
+});
+el("btnCloseModal").addEventListener("click", closeCodeModal);
+el("codeModal").addEventListener("click", (e) => {
+  if (e.target === el("codeModal")) closeCodeModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && el("codeModal").classList.contains("open")) closeCodeModal();
 });
 
 const vp = el("videoPlayer");
