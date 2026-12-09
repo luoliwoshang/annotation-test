@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视频动作切点 API 离线体验与请求生成器 · Gemini Vertex & 豆包 Seed</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --panel: #ffffff;
+      --border: #dfe5ec;
+      --text: #0f172a;
+      --muted: #64748b;
+      --brand: #0284c7;
+      --brand-dark: #0369a1;
+      --gemini: #2563eb;
+      --gemini-bg: #eff6ff;
+      --seed: #0d9488;
+      --seed-bg: #f0fdfa;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --err: #dc2626;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    code, pre, textarea, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      padding: 18px 24px;
+      border-bottom: 1px solid #334155;
+    }
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .topbar p {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+    .badge-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      white-space: nowrap;
+    }
+    .container {
+      max-width: 1440px;
+      margin: 18px auto 36px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      margin-bottom: 16px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .provider-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .provider-btn {
+      border: 2px solid var(--border);
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .provider-btn strong {
+      display: block;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .provider-btn span {
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      word-break: break-all;
+    }
+    .provider-btn.active-gemini {
+      border-color: var(--gemini);
+      background: var(--gemini-bg);
+    }
+    .provider-btn.active-gemini strong { color: var(--gemini); }
+    .provider-btn.active-seed {
+      border-color: var(--seed);
+      background: var(--seed-bg);
+    }
+    .provider-btn.active-seed strong { color: var(--seed); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .col-12 { grid-column: span 12; }
+    .col-8 { grid-column: span 8; }
+    .col-6 { grid-column: span 6; }
+    .col-4 { grid-column: span 4; }
+    .col-3 { grid-column: span 3; }
+    @media (max-width: 680px) {
+      .col-8, .col-6, .col-4, .col-3 { grid-column: span 12; }
+    }
+    label.field-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text);
+      background: #fff;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+    }
+    .endpoint-preview {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: #334155;
+      word-break: break-all;
+      margin-bottom: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: var(--brand);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--brand-dark); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-outline {
+      background: #fff;
+      border-color: #cbd5e1;
+      color: #334155;
+    }
+    .btn-outline:hover { background: #f1f5f9; }
+    .btn-danger {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: var(--err);
+    }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .video-stage {
+      background: #090d16;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+      aspect-ratio: 4 / 3;
+      max-height: 370px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .video-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .drop-bar {
+      margin-top: 10px;
+      border: 1.5px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .drop-bar.dragover {
+      border-color: var(--brand);
+      background: #e0f2fe;
+    }
+    .video-meta {
+      font-size: 12px;
+      color: #334155;
+    }
+    .video-meta strong { color: var(--text); }
+
+    .schema-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .schema-table th, .schema-table td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .schema-table th {
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 600;
+    }
+    .slot-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    .timeline-wrap {
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .timeline-track {
+      position: relative;
+      height: 36px;
+      background: #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      margin: 8px 0 6px;
+    }
+    .seg-block {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      border-radius: 4px;
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 0 4px;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.45);
+      transition: transform 0.1s, filter 0.1s;
+    }
+    .seg-block:hover { filter: brightness(1.08); }
+    .playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ef4444;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .kpi-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .kpi-pill {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12px;
+      color: #334155;
+    }
+    .kpi-pill strong { color: var(--text); }
+    .kpi-pill.ok { background: #dcfce7; border-color: #86efac; color: #166534; }
+    .kpi-pill.warn { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+
+    .status-banner {
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      margin-bottom: 10px;
+      display: none;
+    }
+    .status-banner.show { display: block; }
+    .status-banner.info { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+    .status-banner.ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .status-banner.err { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 7px 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      color: var(--brand);
+      border-bottom-color: var(--brand);
+    }
+    .code-box {
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+      max-height: 560px;
+      overflow-y: auto;
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .hint-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 6px 0 10px;
+    }
+    .seg-row-active { background: #e0f2fe !important; }
+    .tag-res-ok { color: #15803d; font-weight: 600; }
+    .tag-res-fail { color: #b91c1c; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <h1>具身视频动作切点 API 离线体验与请求生成器</h1>
+      <p>单视频本地转 Base64 直连七牛云双协议端点（Gemini Vertex 原生视频 / 豆包 Seed 原生视频）· 一键复制留空 Base64 的标准请求体</p>
+    </div>
+    <div class="badge-row">
+      <span class="badge">纯静态离线单页 · 零后端</span>
+      <span class="badge">默认素材：ALOHA 双臂开杯盖 (MIT)</span>
+      <span class="badge">密钥与本地视频仅驻留浏览器内存</span>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <!-- Left Column: Video + Schema + Prompt + Timeline Result -->
+  <section>
+    <!-- 1. Single Video Card -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">1. 单视频输入（自动转内存 Base64）</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" id="btnResetDemo" style="display:none;">恢复默认双臂开杯盖示例</button>
+          <label class="btn btn-outline btn-sm" for="fileInput" style="cursor:pointer;">选择本地 MP4 视频</label>
+          <input type="file" id="fileInput" accept="video/mp4,video/quicktime,video/webm" style="display:none;" />
+        </div>
+      </div>
+
+      <div class="video-stage">
+        <video id="videoPlayer" controls playsinline preload="metadata"></video>
+      </div>
+
+      <div class="drop-bar" id="dropZone">
+        <div class="video-meta" id="videoMetaText">正在加载默认公开示例视频 <strong>ALOHA 双臂开杯盖 (aloha-cups.mp4)</strong>…</div>
+        <div style="font-size:11.5px;color:var(--muted);">支持将单个 <code>.mp4</code>（建议 ≤ 30 MB）直接拖拽到此框</div>
+      </div>
+    </div>
+
+    <!-- 2. Cutpoint Schema & Prompt Card -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">2. 严肃动作切点定义与 Prompt</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" id="btnTplCups">载入「双臂开杯盖」严肃切点模板</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnTplGeneric">载入通用自定义视频切点模板</button>
+        </div>
+      </div>
+
+      <div id="cupsSchemaBox">
+        <div class="hint-note" style="margin-top:0;">
+          <strong>预定义物理切点规范（ALOHA 双臂开杯盖 · 首尾无缝共享切点 <code>end == next.start</code>）：</strong>
+        </div>
+        <table class="schema-table">
+          <thead>
+            <tr>
+              <th style="width:125px;">阶段标签 (label)</th>
+              <th>起始触发事件 (start)</th>
+              <th>结束转换事件 (end)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="slot-dot" style="background:#2563eb;"></span><code>grasp_cup</code></td>
+              <td>双臂从两侧静止位开始向中央透明小杯移动</td>
+              <td>左夹爪到达杯身且<strong>两指完全闭合夹稳杯身</strong>的时刻</td>
+            </tr>
+            <tr>
+              <td><span class="slot-dot" style="background:#0d9488;"></span><code>pry_lid</code></td>
+              <td><code>grasp_cup</code> 结束的同一时刻</td>
+              <td>右夹爪抵住杯盖边缘施力撬松后，<strong>开始脱离杯盖后撤</strong>的时刻</td>
+            </tr>
+            <tr>
+              <td><span class="slot-dot" style="background:#d97706;"></span><code>flip_lid</code></td>
+              <td><code>pry_lid</code> 结束的同一时刻（后撤翻腕调整姿态）</td>
+              <td>右夹爪二次靠近完成掀盖动作，<strong>张开并开始撤离杯口</strong>的时刻</td>
+            </tr>
+            <tr>
+              <td><span class="slot-dot" style="background:#7c3aed;"></span><code>retract</code></td>
+              <td><code>flip_lid</code> 结束的同一时刻</td>
+              <td>右夹爪退回右侧等待位置<strong>完全停止运动</strong>的时刻</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <label class="field-label" for="promptInput">发送给模型的切点标注 Prompt（上传你自己的视频后可直接按需修改步骤定义）：</label>
+      <textarea id="promptInput" rows="12"></textarea>
+    </div>
+
+    <!-- 3. Output Timeline & Segments Card -->
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <h2 class="card-title">3. 动作切点时间轴与解析结果</h2>
+        <span id="resultSourceTag" class="kpi-pill">预置实测快照</span>
+      </div>
+
+      <div id="summaryBox" style="font-size:13px;background:#f8fafc;border-left:3px solid var(--brand);padding:8px 12px;border-radius:4px;margin-bottom:10px;"></div>
+
+      <div class="kpi-strip" id="usageStrip"></div>
+
+      <div class="timeline-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <strong>可视化切点轨道（点击任意色块自动跳秒播放对应区间）</strong>
+          <span id="contiguityBadge" class="kpi-pill"></span>
+        </div>
+        <div class="timeline-track" id="timelineTrack">
+          <div class="playhead" id="playhead" style="left:0%;"></div>
+        </div>
+        <div class="ticks" id="timelineTicks">
+          <span>0.0s</span><span>2.0s</span><span>4.0s</span><span>6.0s</span><span>8.0s</span>
+        </div>
+      </div>
+
+      <table class="schema-table" style="margin-top:12px;margin-bottom:0;">
+        <thead>
+          <tr>
+            <th style="width:46px;">#</th>
+            <th>动作标签 (label)</th>
+            <th>起止时间 (start ~ end)</th>
+            <th>时长</th>
+            <th>结果 (result)</th>
+            <th>衔接检查</th>
+          </tr>
+        </thead>
+        <tbody id="segmentsTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Right Column: Endpoint Config + Run Action + Copyable Request Payload -->
+  <section>
+    <!-- 4. Model & Gateway Card -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">4. 选择协议与发起调用</h2>
+      </div>
+
+      <div class="provider-switch">
+        <button type="button" class="provider-btn active-gemini" id="btnProvGemini">
+          <strong>Gemini 原生视频 (Vertex)</strong>
+          <span>/bypass/vertex/v1/models/{model}:generateContent</span>
+        </button>
+        <button type="button" class="provider-btn" id="btnProvSeed">
+          <strong>豆包 Seed 原生视频 (Chat)</strong>
+          <span>/v1/chat/completions (video_url Base64)</span>
+        </button>
+      </div>
+
+      <div class="form-grid">
+        <div class="col-6">
+          <label class="field-label" for="gatewayOrigin">网关域名 (Gateway Origin)</label>
+          <input type="text" id="gatewayOrigin" value="https://api.qnaigc.com" class="mono" />
+        </div>
+        <div class="col-6">
+          <label class="field-label" for="modelInput">模型名称 (Model)</label>
+          <input type="text" id="modelInput" value="gemini-4-hydrogen" list="modelSuggestions" class="mono" />
+          <datalist id="modelSuggestions"></datalist>
+        </div>
+        <div class="col-4">
+          <label class="field-label" for="fpsInput">抽帧帧率 (FPS)</label>
+          <input type="number" id="fpsInput" value="4" min="0.5" max="24" step="0.5" />
+        </div>
+        <div class="col-4">
+          <label class="field-label" for="thinkingSelect">思考强度 (Thinking Effort)</label>
+          <select id="thinkingSelect"></select>
+        </div>
+        <div class="col-4">
+          <label class="field-label" for="maxTokensInput">最大输出 Token</label>
+          <input type="number" id="maxTokensInput" value="30000" min="512" max="128000" step="1000" />
+        </div>
+        <div class="col-12">
+          <label class="field-label" for="apiKeyInput">API Key（仅在当前浏览器内存使用，不会写入复制出的代码）</label>
+          <div style="display:flex;gap:8px;">
+            <input type="password" id="apiKeyInput" placeholder="粘贴 sk-... 即可直接对当前视频发起实测请求" class="mono" autocomplete="off" />
+            <button type="button" class="btn btn-outline btn-sm" id="btnToggleKey">显示</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="endpoint-preview mono" id="endpointPreview"></div>
+
+      <div id="statusBanner" class="status-banner"></div>
+
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" id="btnRun">发起实测请求</button>
+        <button type="button" class="btn btn-danger" id="btnCancel" style="display:none;">取消请求</button>
+        <span id="timerText" style="font-size:12.5px;color:var(--muted);"></span>
+      </div>
+    </div>
+
+    <!-- 5. Copyable Request Payload & Code Exporter -->
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <h2 class="card-title">5. 请求体与调用代码复制</h2>
+        <button type="button" class="btn btn-primary btn-sm" id="btnCopyCode">一键复制当前内容</button>
+      </div>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="json">请求体 JSON（Base64 留空）</button>
+        <button type="button" class="tab-btn" data-tab="python">Python 标准库示例</button>
+        <button type="button" class="tab-btn" data-tab="curl">cURL 命令</button>
+        <button type="button" class="tab-btn" data-tab="response">最近响应原始 JSON</button>
+      </div>
+
+      <p class="hint-note" id="codeHint">
+        已按工程对接习惯将视频 Base64 字符串留空（Gemini 为 <code>"data": ""</code>，豆包 Seed 为 <code>"url": "data:video/mp4;base64,"</code>），复制后在业务代码中直接拼入视频 Base64 即可。
+      </p>
+
+      <pre class="code-box" id="codePreview"></pre>
+    </div>
+  </section>
+</main>
+
+<script>
+const CUPS_PROMPT = `你是具身智能双臂机器人视频动作切点标注员。输入是一段俯视单视角视频（时长约8.0秒），时间以视频开头为0.0秒。
+
+画面任务为双臂协同打开桌面中央透明小杯的杯盖（左侧夹爪负责夹持固定杯身，右侧夹爪负责拨撬并掀开杯盖）。请按以下4个连续原子动作类别及严格物理切点定义切分时间轴：
+
+1. grasp_cup（接近并夹稳杯身）：
+- 起始点：双臂夹爪从两侧静止初始位开始出现向中央透明小杯移动趋势的时刻（开头完全静止帧不标注）。
+- 结束点：左侧夹爪到达杯身处且两指完全闭合稳固夹住杯身的时刻（右爪此前轻推杯子辅助定位的过程归入本阶段）。
+
+2. pry_lid（首次撬松杯盖）：
+- 起始点：上一动作（grasp_cup）结束的同一时刻（即左爪夹稳杯身的时刻）。
+- 结束点：右侧夹爪抵住杯盖边缘施力撬松杯盖后，右夹爪开始脱离杯盖向右侧后撤的时刻。
+
+3. flip_lid（翻腕二次掀盖）：
+- 起始点：上一动作（pry_lid）结束的同一时刻（即右夹爪开始后撤翻转手腕调整姿态的时刻）。
+- 结束点：右夹爪翻腕调整姿态后再次靠近杯口完成掀盖操作，右夹爪张开并开始向右撤离杯口的时刻。
+
+4. retract（右爪撤回停稳）：
+- 起始点：上一动作（flip_lid）结束的同一时刻（即右夹爪张开开始撤离杯口的时刻）。
+- 结束点：右侧夹爪撤回至右侧等待位置并完全停止运动的时刻（尾部静止等待画面不再标注）。
+
+共享切点与输出约束：
+- 相邻阶段必须严格首尾无缝共享同一转换时刻（grasp_cup.end == pry_lid.start，pry_lid.end == flip_lid.start，flip_lid.end == retract.start），数值必须完全相等，不留空隙或重叠。
+- 只标注画面中实际可观察到的动作，时间精确到0.1秒；result 字段取 "成功"、"失败" 或 "未知"（若视频结束时杯盖未完全脱离杯体，请据实判断 flip_lid 的 result 并写入 summary）。
+
+只返回JSON，不要Markdown代码块或额外说明。格式如下：
+{"summary":"画面操作与完成状态简述","segments":[{"start":0.0,"end":1.0,"label":"grasp_cup","result":"成功"}]}`;
+
+const GENERIC_PROMPT = `你是具身智能机器人视频动作切点标注员。输入是一段视频，时间以输入视频开头为0.0秒。
+
+请观察画面中实际执行操作的机械臂/夹爪，按以下预定义原子动作类别及物理切点标准切分时间轴（可根据你的业务任务替换动作名称与起止判据）：
+
+1. pick_up（拿起）：
+- 起始点：机械手从静止状态开始出现朝向目标物体移动趋势的时刻（开头静止阶段不标注）。
+- 结束点：夹爪接触目标物体后两指完全闭合夹稳的时刻（闭合后的提起与搬运归入下一阶段 place）。
+
+2. place（放置）：
+- 起始点：上一动作（pick_up）结束的同一时刻。
+- 结束点：将目标物体放置到目标位置稳妥后，夹爪张开松开物体的时刻。
+
+3. retract（撤回）：
+- 起始点：上一动作（place）结束的同一时刻。
+- 结束点：夹爪撤回至初始/等待位姿并完全停止运动的时刻（尾部静止画面不再标注）。
+
+共享切点与输出要求：
+- 同一次连续操作中，相邻动作必须严格无缝共享转换时刻（上一段 end == 下一段 start），不留空隙或重叠。
+- 时间精确到0.1秒；只返回JSON，不要Markdown代码块或额外解释：
+{"summary":"画面操作简述","segments":[{"start":0.0,"end":1.0,"label":"pick_up","result":"成功"}]}`;
+
+const DEFAULT_SNAPSHOTS = {
+  gemini: {
+    source: "预置实测快照 · Gemini 4 Hydrogen (18.72s)",
+    elapsed: 18.72,
+    usage: {
+      promptTokenCount: 3002,
+      candidatesTokenCount: 162,
+      thoughtsTokenCount: 1898,
+      totalTokenCount: 5062,
+      promptTokensDetails: [
+        { modality: "VIDEO", tokenCount: 2304 },
+        { modality: "TEXT", tokenCount: 698 }
+      ]
+    },
+    result: {
+      summary: "双臂协同尝试打开透明小杯杯盖：左臂夹爪夹稳杯身，右臂夹爪先抵住杯盖边缘撬松，随后后撤翻腕并再次靠近试图掀开杯盖，但右爪撤离时杯盖仍未完全脱离杯体，掀盖未成功。",
+      segments: [
+        { start: 0.3, end: 3.0, label: "grasp_cup", result: "成功" },
+        { start: 3.0, end: 4.6, label: "pry_lid", result: "成功" },
+        { start: 4.6, end: 6.8, label: "flip_lid", result: "失败" },
+        { start: 6.8, end: 7.5, label: "retract", result: "成功" }
+      ]
+    }
+  },
+  seed: {
+    source: "预置实测快照 · Doubao Seed 2.1 Pro (156.09s)",
+    elapsed: 156.09,
+    usage: {
+      prompt_tokens: 6120,
+      completion_tokens: 8699,
+      total_tokens: 14819,
+      completion_tokens_details: { reasoning_tokens: 8502 }
+    },
+    result: {
+      summary: "双臂从两侧初始静止位开始向桌面中央的透明小杯移动，右爪先轻推杯子辅助定位，随后左侧夹爪闭合稳固夹住杯身；右爪抵住杯盖边缘施力撬松杯盖后开始后撤翻转手腕，调整姿态后再次靠近杯口尝试掀盖，但直至右爪开始撤离时杯盖仍未完全脱离杯体；最终右爪撤回至右侧等待位置并停稳，本次掀盖任务未完成。",
+      segments: [
+        { start: 0.5, end: 3.9, label: "grasp_cup", result: "成功" },
+        { start: 3.9, end: 4.9, label: "pry_lid", result: "成功" },
+        { start: 4.9, end: 7.2, label: "flip_lid", result: "失败" },
+        { start: 7.2, end: 8.0, label: "retract", result: "成功" }
+      ]
+    }
+  }
+};
+
+const PALETTE = ["#2563eb", "#0d9488", "#d97706", "#7c3aed", "#db2777", "#059669"];
+const DEMO_CDN_PRIMARY = "https://cdn.jsdelivr.net/gh/luoliwoshang/annotation-test@main/assets/aloha-cups.mp4";
+const DEMO_CDN_FALLBACK = "https://cdn.jsdelivr.net/gh/luoliwoshang/embodied-intelligence-demo@main/public/assets/aloha-cups.mp4";
+const MAX_VIDEO_BYTES = 30 * 1024 * 1024; // 30 MB raw -> ~40 MB Base64
+
+const state = {
+  provider: "gemini", // "gemini" | "seed"
+  isDefaultVideo: true,
+  videoName: "aloha-cups.mp4",
+  videoMime: "video/mp4",
+  videoBytes: 0,
+  videoDuration: 8.0,
+  pureBase64: "",
+  activeTab: "json",
+  liveResults: { gemini: null, seed: null },
+  lastRawResponse: null,
+  segmentStopAt: null,
+  abortCtrl: null,
+  timerId: null
+};
+
+const el = (id) => document.getElementById(id);
+
+function colorForLabel(label, idx) {
+  const fixed = { grasp_cup: 0, pry_lid: 1, flip_lid: 2, retract: 3, "pick up": 0, pick_up: 0, place: 1, return: 2 };
+  if (label in fixed) return PALETTE[fixed[label] % PALETTE.length];
+  let hash = 0;
+  for (let i = 0; i < label.length; i++) hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
+  return PALETTE[(hash + idx) % PALETTE.length];
+}
+
+function showBanner(type, html) {
+  const b = el("statusBanner");
+  if (!html) {
+    b.className = "status-banner";
+    b.innerHTML = "";
+    return;
+  }
+  b.className = `status-banner show ${type}`;
+  b.innerHTML = html;
+}
+
+function currentEndpoint() {
+  const origin = (el("gatewayOrigin").value.trim() || "https://api.qnaigc.com").replace(/\/+$/, "");
+  const rawModel = el("modelInput").value.trim();
+  if (state.provider === "gemini") {
+    const cleanModel = rawModel.replace(/^google\//, "") || "gemini-4-hydrogen";
+    if (origin.endsWith("/v1") || origin.endsWith("/v1beta")) {
+      return `${origin}/models/${cleanModel}:generateContent`;
+    }
+    if (origin.includes("/bypass/vertex")) {
+      return `${origin}/v1/models/${cleanModel}:generateContent`;
+    }
+    return `${origin}/bypass/vertex/v1/models/${cleanModel}:generateContent`;
+  } else {
+    if (origin.endsWith("/chat/completions")) return origin;
+    if (origin.endsWith("/v1")) return `${origin}/chat/completions`;
+    return `${origin}/v1/chat/completions`;
+  }
+}
+
+function buildRequestBody(includeRealBase64) {
+  const fps = Math.max(0.5, Number(el("fpsInput").value) || 4);
+  const maxTokens = Math.max(256, parseInt(el("maxTokensInput").value, 10) || 30000);
+  const thinking = el("thinkingSelect").value;
+  const prompt = el("promptInput").value;
+  const mime = state.videoMime || "video/mp4";
+
+  if (state.provider === "gemini") {
+    return {
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              inlineData: {
+                mimeType: mime,
+                data: includeRealBase64 ? state.pureBase64 : ""
+              },
+              videoMetadata: {
+                fps: fps
+              }
+            },
+            {
+              text: prompt
+            }
+          ]
+        }
+      ],
+      generationConfig: {
+        maxOutputTokens: maxTokens,
+        thinkingConfig: {
+          thinkingLevel: thinking.toUpperCase()
+        }
+      }
+    };
+  } else {
+    const model = el("modelInput").value.trim() || "bytedance/doubao-seed-2-1-pro";
+    const dataPrefix = `data:${mime};base64,`;
+    const body = {
+      model: model,
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "video_url",
+              video_url: {
+                url: includeRealBase64 ? (dataPrefix + state.pureBase64) : dataPrefix,
+                fps: fps
+              }
+            },
+            {
+              type: "text",
+              text: prompt
+            }
+          ]
+        }
+      ],
+      max_tokens: maxTokens,
+      stream: false,
+      thinking: {
+        type: thinking === "disabled" ? "disabled" : "enabled"
+      }
+    };
+    if (thinking !== "disabled") {
+      body.reasoning_effort = thinking.toLowerCase();
+    }
+    return body;
+  }
+}
+
+function buildPythonSnippet() {
+  const url = currentEndpoint();
+  const skeleton = buildRequestBody(false);
+  const skeletonJson = JSON.stringify(skeleton, null, 2);
+  if (state.provider === "gemini") {
+    return `import base64
+import json
+import os
+import re
+import urllib.request
+from pathlib import Path
+
+API_KEY = os.environ["QINIU_API_KEY"]
+VIDEO_PATH = Path("${state.videoName || "sample.mp4"}")
+ENDPOINT = "${url}"
+
+video_b64 = base64.b64encode(VIDEO_PATH.read_bytes()).decode("ascii")
+
+payload = json.loads(r'''${skeletonJson}''')
+payload["contents"][0]["parts"][0]["inlineData"]["data"] = video_b64
+
+req = urllib.request.Request(
+    ENDPOINT,
+    data=json.dumps(payload).encode("utf-8"),
+    headers={
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {API_KEY}",
+    },
+    method="POST",
+)
+with urllib.request.urlopen(req, timeout=300) as resp:
+    raw = json.load(resp)
+
+parts = raw.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+result = json.loads(re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", text.strip()))
+print(json.dumps(result, ensure_ascii=False, indent=2))
+print("usageMetadata:", json.dumps(raw.get("usageMetadata", {}), ensure_ascii=False))`;
+  } else {
+    return `import base64
+import json
+import os
+import re
+import urllib.request
+from pathlib import Path
+
+API_KEY = os.environ["QINIU_API_KEY"]
+VIDEO_PATH = Path("${state.videoName || "sample.mp4"}")
+ENDPOINT = "${url}"
+
+video_b64 = base64.b64encode(VIDEO_PATH.read_bytes()).decode("ascii")
+
+payload = json.loads(r'''${skeletonJson}''')
+payload["messages"][0]["content"][0]["video_url"]["url"] += video_b64
+
+req = urllib.request.Request(
+    ENDPOINT,
+    data=json.dumps(payload).encode("utf-8"),
+    headers={
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {API_KEY}",
+    },
+    method="POST",
+)
+with urllib.request.urlopen(req, timeout=300) as resp:
+    raw = json.load(resp)
+
+text = raw["choices"][0]["message"]["content"]
+result = json.loads(re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", text.strip()))
+print(json.dumps(result, ensure_ascii=False, indent=2))
+print("usage:", json.dumps(raw.get("usage", {}), ensure_ascii=False))`;
+  }
+}
+
+function buildCurlSnippet() {
+  const url = currentEndpoint();
+  const skeleton = JSON.stringify(buildRequestBody(false));
+  const injectLine = state.provider === "gemini"
+    ? `data["contents"][0]["parts"][0]["inlineData"]["data"] = b64`
+    : `data["messages"][0]["content"][0]["video_url"]["url"] += b64`;
+  return `export QINIU_API_KEY="sk-你的密钥"
+VIDEO_FILE="${state.videoName || "sample.mp4"}"
+
+python3 - "$VIDEO_FILE" > /tmp/video_cutpoint_payload.json << 'EOF'
+import base64, json, sys
+b64 = base64.b64encode(open(sys.argv[1], "rb").read()).decode("ascii")
+data = json.loads(r'''${skeleton}''')
+${injectLine}
+print(json.dumps(data, ensure_ascii=False))
+EOF
+
+curl -sS -X POST "${url}" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer \${QINIU_API_KEY}" \\
+  --data-binary @/tmp/video_cutpoint_payload.json
+
+rm -f /tmp/video_cutpoint_payload.json`;
+}
+
+function updateCodePanel() {
+  el("endpointPreview").textContent = "POST " + currentEndpoint();
+  const preview = el("codePreview");
+  const hint = el("codeHint");
+
+  if (state.activeTab === "json") {
+    hint.innerHTML = `已将视频 Base64 字符串留空（${state.provider === "gemini" ? '<code>"data": ""</code>' : '<code>"url": "data:video/mp4;base64,"</code>'}），复制后在业务代码中自行拼接本地视频 Base64 即可。`;
+    preview.textContent = JSON.stringify(buildRequestBody(false), null, 2);
+  } else if (state.activeTab === "python") {
+    hint.innerHTML = "零第三方库依赖 Python 脚本（自动读取本地 MP4 转 Base64 并拼入上述请求体）：";
+    preview.textContent = buildPythonSnippet();
+  } else if (state.activeTab === "curl") {
+    hint.innerHTML = "通过临时文件流式提交完整 Base64 JSON，避免触发命令行参数长度上限：";
+    preview.textContent = buildCurlSnippet();
+  } else if (state.activeTab === "response") {
+    hint.innerHTML = "最近一次模型调用（或当前预置实测快照）的响应数据：";
+    const activeData = activeDisplayRecord();
+    preview.textContent = state.lastRawResponse
+      ? JSON.stringify(state.lastRawResponse, null, 2)
+      : (activeData ? JSON.stringify({ usage: activeData.usage, parsed: activeData.result }, null, 2) : "// 尚未发起请求");
+  }
+}
+
+function populateProviderControls() {
+  const btnG = el("btnProvGemini");
+  const btnS = el("btnProvSeed");
+  const selT = el("thinkingSelect");
+  const dl = el("modelSuggestions");
+
+  if (state.provider === "gemini") {
+    btnG.className = "provider-btn active-gemini";
+    btnS.className = "provider-btn";
+    el("modelInput").value = "gemini-4-hydrogen";
+    dl.innerHTML = `<option value="gemini-4-hydrogen"></option><option value="gemini-4-carbon"></option><option value="gemini-4-argon"></option>`;
+    selT.innerHTML = `<option value="HIGH" selected>HIGH（推荐）</option><option value="MEDIUM">MEDIUM</option><option value="LOW">LOW</option>`;
+  } else {
+    btnG.className = "provider-btn";
+    btnS.className = "provider-btn active-seed";
+    el("modelInput").value = "bytedance/doubao-seed-2-1-pro";
+    dl.innerHTML = `<option value="bytedance/doubao-seed-2-1-pro"></option><option value="bytedance/doubao-seed-2-1-lite"></option><option value="bytedance/doubao-seed-2-1-turbo"></option>`;
+    selT.innerHTML = `<option value="high" selected>high（深度思考）</option><option value="medium">medium</option><option value="low">low</option><option value="disabled">disabled（关闭思考）</option>`;
+  }
+  renderActiveResult();
+  updateCodePanel();
+}
+
+function activeDisplayRecord() {
+  if (state.liveResults[state.provider]) return state.liveResults[state.provider];
+  if (state.isDefaultVideo) return DEFAULT_SNAPSHOTS[state.provider];
+  return null;
+}
+
+function renderActiveResult() {
+  const rec = activeDisplayRecord();
+  const track = el("timelineTrack");
+  const tbody = el("segmentsTableBody");
+  const usageStrip = el("usageStrip");
+  const summaryBox = el("summaryBox");
+  const srcTag = el("resultSourceTag");
+  const contBadge = el("contiguityBadge");
+
+  track.querySelectorAll(".seg-block").forEach((n) => n.remove());
+  tbody.innerHTML = "";
+  usageStrip.innerHTML = "";
+
+  const dur = Math.max(0.5, state.videoDuration || 8.0);
+  el("timelineTicks").innerHTML = [0, 0.25, 0.5, 0.75, 1]
+    .map((r) => `<span>${(dur * r).toFixed(1)}s</span>`)
+    .join("");
+
+  if (!rec) {
+    srcTag.textContent = "等待发起实测调用";
+    srcTag.className = "kpi-pill warn";
+    summaryBox.textContent = "已加载你的本地自定义视频。请确认上方切点 Prompt 与右侧 API Key，点击「发起实测请求」生成动作切点时间轴。";
+    contBadge.textContent = "暂无分段";
+    contBadge.className = "kpi-pill";
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:14px;">点击右侧「发起实测请求」查看模型切点输出</td></tr>`;
+    return;
+  }
+
+  srcTag.textContent = rec.source || "实时调用结果";
+  srcTag.className = rec.isLive ? "kpi-pill ok" : "kpi-pill";
+  summaryBox.textContent = rec.result.summary || "（无画面摘要）";
+
+  // Render usage pills
+  const u = rec.usage || {};
+  const pills = [];
+  if (rec.elapsed != null) pills.push(`<span class="kpi-pill">耗时 <strong>${rec.elapsed}s</strong></span>`);
+  if (state.provider === "gemini") {
+    const details = u.promptTokensDetails || [];
+    const vidTok = (details.find((d) => d.modality === "VIDEO") || {}).tokenCount;
+    const txtTok = (details.find((d) => d.modality === "TEXT") || {}).tokenCount;
+    if (vidTok != null) {
+      pills.push(`<span class="kpi-pill ok">视频模态已生效 <strong>${vidTok.toLocaleString()}</strong> Tok</span>`);
+    } else if (u.promptTokenCount != null) {
+      pills.push(`<span class="kpi-pill">总输入 <strong>${u.promptTokenCount.toLocaleString()}</strong> Tok</span>`);
+    }
+    if (txtTok != null) pills.push(`<span class="kpi-pill">文本输入 <strong>${txtTok.toLocaleString()}</strong> Tok</span>`);
+    if (u.thoughtsTokenCount != null) pills.push(`<span class="kpi-pill">思考 <strong>${u.thoughtsTokenCount.toLocaleString()}</strong> Tok</span>`);
+    if (u.candidatesTokenCount != null) pills.push(`<span class="kpi-pill">JSON 正文 <strong>${u.candidatesTokenCount.toLocaleString()}</strong> Tok</span>`);
+  } else {
+    if (u.prompt_tokens != null) pills.push(`<span class="kpi-pill ok">输入(视频+文本) <strong>${u.prompt_tokens.toLocaleString()}</strong> Tok</span>`);
+    const reasonTok = (u.completion_tokens_details || {}).reasoning_tokens;
+    if (reasonTok != null) pills.push(`<span class="kpi-pill">思考 <strong>${reasonTok.toLocaleString()}</strong> Tok</span>`);
+    if (u.completion_tokens != null) pills.push(`<span class="kpi-pill">总输出(含思考) <strong>${u.completion_tokens.toLocaleString()}</strong> Tok</span>`);
+  }
+  usageStrip.innerHTML = pills.join("");
+
+  const segs = Array.isArray(rec.result.segments) ? rec.result.segments : [];
+  let allContiguous = segs.length > 0;
+
+  segs.forEach((seg, i) => {
+    const s = Math.max(0, Number(seg.start) || 0);
+    const e = Math.min(Math.max(s + 0.05, Number(seg.end) || 0), Math.max(dur, Number(seg.end) || dur));
+    const totalSpan = Math.max(dur, segs[segs.length - 1]?.end || dur);
+    const leftPct = (s / totalSpan) * 100;
+    const widthPct = Math.max(1.2, ((e - s) / totalSpan) * 100);
+    const color = colorForLabel(String(seg.label || ""), i);
+
+    const block = document.createElement("div");
+    block.className = "seg-block";
+    block.style.left = `${leftPct}%`;
+    block.style.width = `${widthPct}%`;
+    block.style.background = color;
+    block.title = `${seg.label}: ${s.toFixed(2)}s ~ ${e.toFixed(2)}s (${seg.result || "成功"})`;
+    block.textContent = `${seg.label} (${s.toFixed(1)}~${e.toFixed(1)}s)`;
+    block.addEventListener("click", () => playSegment(s, e, i));
+    track.appendChild(block);
+
+    let gapNote = "起点";
+    if (i > 0) {
+      const prevEnd = Number(segs[i - 1].end) || 0;
+      const diff = Math.abs(s - prevEnd);
+      if (diff < 0.005) {
+        gapNote = `<span style="color:var(--ok);">无缝 (${prevEnd.toFixed(2)}s)</span>`;
+      } else {
+        allContiguous = false;
+        gapNote = `<span style="color:var(--warn);">间隔 ${(s - prevEnd).toFixed(2)}s</span>`;
+      }
+    }
+
+    const resStr = String(seg.result || "成功");
+    const resCls = resStr.includes("失败") || resStr.includes("空抓") ? "tag-res-fail" : "tag-res-ok";
+    const tr = document.createElement("tr");
+    tr.style.cursor = "pointer";
+    tr.innerHTML = `
+      <td>${i + 1}</td>
+      <td><span class="slot-dot" style="background:${color};"></span><code>${escapeHtml(String(seg.label || ""))}</code></td>
+      <td class="mono">${s.toFixed(2)}s ~ ${e.toFixed(2)}s</td>
+      <td class="mono">${(e - s).toFixed(2)}s</td>
+      <td class="${resCls}">${escapeHtml(resStr)}</td>
+      <td>${gapNote}</td>
+    `;
+    tr.addEventListener("click", () => playSegment(s, e, i));
+    tbody.appendChild(tr);
+  });
+
+  if (segs.length === 0) {
+    contBadge.textContent = "返回 0 段动作";
+    contBadge.className = "kpi-pill warn";
+  } else if (allContiguous) {
+    contBadge.textContent = `全部 ${segs.length} 段首尾严格共享切点 (end == next.start)`;
+    contBadge.className = "kpi-pill ok";
+  } else {
+    contBadge.textContent = `共 ${segs.length} 段（含非连续间隔）`;
+    contBadge.className = "kpi-pill";
+  }
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function playSegment(start, end, rowIdx) {
+  const v = el("videoPlayer");
+  state.segmentStopAt = end;
+  v.currentTime = start;
+  v.play().catch(() => {});
+  const rows = el("segmentsTableBody").querySelectorAll("tr");
+  rows.forEach((r, idx) => r.classList.toggle("seg-row-active", idx === rowIdx));
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || "");
+      const comma = res.indexOf(",");
+      resolve(comma >= 0 ? res.slice(comma + 1) : res);
+    };
+    reader.onerror = () => reject(new Error("读取视频文件转 Base64 失败"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function loadDefaultDemoVideo() {
+  state.isDefaultVideo = true;
+  state.liveResults = { gemini: null, seed: null };
+  state.lastRawResponse = null;
+  el("btnResetDemo").style.display = "none";
+  el("cupsSchemaBox").style.display = "block";
+  el("promptInput").value = CUPS_PROMPT;
+
+  const v = el("videoPlayer");
+  let blob = null;
+  for (const candidate of ["./assets/aloha-cups.mp4", DEMO_CDN_PRIMARY, DEMO_CDN_FALLBACK]) {
+    try {
+      const r = await fetch(candidate);
+      if (r.ok) {
+        blob = await r.blob();
+        break;
+      }
+    } catch (_) {}
+  }
+
+  if (blob) {
+    state.videoName = "aloha-cups.mp4";
+    state.videoMime = "video/mp4";
+    state.videoBytes = blob.size;
+    state.pureBase64 = await blobToBase64(blob);
+    v.src = URL.createObjectURL(blob);
+    el("videoMetaText").innerHTML = `当前视频：<strong>aloha-cups.mp4</strong>（公开默认素材 · ${(blob.size / 1024).toFixed(0)} KB · 已就绪为内存 Base64）`;
+  } else {
+    v.src = "./assets/aloha-cups.mp4";
+    el("videoMetaText").innerHTML = `离线模式未能自动预读默认视频字节，请点击右上角<strong>「选择本地 MP4 视频」</strong>载入 <code>assets/aloha-cups.mp4</code> 或你的测试视频。`;
+  }
+  renderActiveResult();
+  updateCodePanel();
+}
+
+async function handleUserFile(file) {
+  if (!file) return;
+  if (file.size > MAX_VIDEO_BYTES) {
+    showBanner(
+      "err",
+      `所选视频体积为 <strong>${(file.size / 1024 / 1024).toFixed(1)} MB</strong>（超过 30 MB 安全阈值，转 Base64 后会超出网关 40 MB 请求体上限）。<br/>请先用 FFmpeg 抽帧压缩：<code>ffmpeg -i input.mp4 -an -vf "fps=4,fps=30" -c:v libx264 -crf 24 out.mp4</code>`
+    );
+    return;
+  }
+  showBanner("", "");
+  const pureB64 = await blobToBase64(file);
+  state.isDefaultVideo = false;
+  state.videoName = file.name;
+  state.videoMime = file.type || "video/mp4";
+  state.videoBytes = file.size;
+  state.pureBase64 = pureB64;
+  state.liveResults = { gemini: null, seed: null };
+  state.lastRawResponse = null;
+
+  const v = el("videoPlayer");
+  v.src = URL.createObjectURL(file);
+  el("btnResetDemo").style.display = "inline-flex";
+  el("cupsSchemaBox").style.display = "none";
+  el("videoMetaText").innerHTML = `已载入本地视频：<strong>${escapeHtml(file.name)}</strong>（${(file.size / 1024 / 1024).toFixed(2)} MB · Base64 长度 ${(pureB64.length / 1024 / 1024).toFixed(2)} MB）`;
+  renderActiveResult();
+  updateCodePanel();
+}
+
+function parseModelJsonText(rawText) {
+  if (!rawText || typeof rawText !== "string") {
+    throw new Error("模型未返回文本内容，请切换到「最近响应原始 JSON」查看详情");
+  }
+  const cleaned = rawText.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  return JSON.parse(cleaned);
+}
+
+async function runLiveInference() {
+  const key = el("apiKeyInput").value.trim();
+  if (!key) {
+    showBanner("err", "请先填写七牛云 API Key（<code>sk-...</code>）再发起实测请求。");
+    el("apiKeyInput").focus();
+    return;
+  }
+  if (/^bearer\s+/i.test(key)) {
+    showBanner("err", "API Key 只需粘贴密钥本身，不要包含 <code>Bearer </code> 前缀。");
+    return;
+  }
+  if (!state.pureBase64) {
+    showBanner("err", "当前尚未载入视频 Base64 数据，请先点击「选择本地 MP4 视频」选择一个视频文件。");
+    return;
+  }
+
+  const url = currentEndpoint();
+  const bodyObj = buildRequestBody(true);
+  const provAtStart = state.provider;
+
+  state.abortCtrl = new AbortController();
+  el("btnRun").disabled = true;
+  el("btnCancel").style.display = "inline-flex";
+  const t0 = performance.now();
+  el("timerText").textContent = "请求进行中：0.0s";
+  state.timerId = setInterval(() => {
+    el("timerText").textContent = `请求进行中：${((performance.now() - t0) / 1000).toFixed(1)}s`;
+  }, 100);
+  showBanner("info", `正在直连 <code>${escapeHtml(url)}</code> 上传 Base64 视频并等待模型深度思考…`);
+
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${key}`
+      },
+      body: JSON.stringify(bodyObj),
+      signal: state.abortCtrl.signal
+    });
+
+    const elapsed = Number(((performance.now() - t0) / 1000).toFixed(2));
+    const rawText = await resp.text();
+    let rawJson = null;
+    try { rawJson = JSON.parse(rawText); } catch (_) {}
+
+    if (!resp.ok) {
+      const msg = rawJson?.error?.message || rawText.slice(0, 600) || `HTTP ${resp.status}`;
+      throw new Error(`HTTP ${resp.status}: ${msg}`);
+    }
+
+    state.lastRawResponse = rawJson;
+    let parsed, usage;
+    if (provAtStart === "gemini") {
+      const parts = rawJson?.candidates?.[0]?.content?.parts || [];
+      const text = parts.filter((p) => !p.thought).map((p) => p.text || "").join("");
+      parsed = parseModelJsonText(text);
+      usage = rawJson?.usageMetadata || {};
+    } else {
+      const text = rawJson?.choices?.[0]?.message?.content || "";
+      parsed = parseModelJsonText(text);
+      usage = rawJson?.usage || {};
+    }
+
+    if (!Array.isArray(parsed.segments)) {
+      throw new Error("模型返回的 JSON 中缺少 segments 数组");
+    }
+
+    state.liveResults[provAtStart] = {
+      isLive: true,
+      source: `实时调用成功 · ${el("modelInput").value.trim()} (${elapsed}s)`,
+      elapsed,
+      usage,
+      result: parsed
+    };
+
+    showBanner("ok", `调用成功（耗时 <strong>${elapsed}s</strong>），已在左侧更新可视化切点时间轴！`);
+    renderActiveResult();
+    updateCodePanel();
+  } catch (err) {
+    if (err.name === "AbortError") {
+      showBanner("info", "已手动取消本次请求。");
+    } else {
+      showBanner("err", `请求失败：${escapeHtml(err.message || String(err))}`);
+    }
+  } finally {
+    clearInterval(state.timerId);
+    el("timerText").textContent = "";
+    el("btnRun").disabled = false;
+    el("btnCancel").style.display = "none";
+    state.abortCtrl = null;
+  }
+}
+
+// Wire UI events
+el("btnProvGemini").addEventListener("click", () => {
+  if (state.provider !== "gemini") { state.provider = "gemini"; populateProviderControls(); }
+});
+el("btnProvSeed").addEventListener("click", () => {
+  if (state.provider !== "seed") { state.provider = "seed"; populateProviderControls(); }
+});
+
+["gatewayOrigin", "modelInput", "fpsInput", "thinkingSelect", "maxTokensInput", "promptInput"].forEach((id) => {
+  el(id).addEventListener("input", updateCodePanel);
+  el(id).addEventListener("change", updateCodePanel);
+});
+
+el("btnToggleKey").addEventListener("click", () => {
+  const inp = el("apiKeyInput");
+  const isPwd = inp.type === "password";
+  inp.type = isPwd ? "text" : "password";
+  el("btnToggleKey").textContent = isPwd ? "隐藏" : "显示";
+});
+
+el("fileInput").addEventListener("change", (e) => {
+  if (e.target.files && e.target.files[0]) handleUserFile(e.target.files[0]);
+  e.target.value = "";
+});
+
+const dz = el("dropZone");
+dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+dz.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dz.classList.remove("dragover");
+  if (e.dataTransfer?.files?.[0]) handleUserFile(e.dataTransfer.files[0]);
+});
+
+el("btnResetDemo").addEventListener("click", loadDefaultDemoVideo);
+el("btnTplCups").addEventListener("click", () => {
+  el("promptInput").value = CUPS_PROMPT;
+  el("cupsSchemaBox").style.display = "block";
+  updateCodePanel();
+});
+el("btnTplGeneric").addEventListener("click", () => {
+  el("promptInput").value = GENERIC_PROMPT;
+  el("cupsSchemaBox").style.display = "none";
+  updateCodePanel();
+});
+
+el("btnRun").addEventListener("click", runLiveInference);
+el("btnCancel").addEventListener("click", () => { if (state.abortCtrl) state.abortCtrl.abort(); });
+
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.activeTab = btn.dataset.tab;
+    updateCodePanel();
+  });
+});
+
+el("btnCopyCode").addEventListener("click", async () => {
+  const txt = el("codePreview").textContent;
+  await navigator.clipboard.writeText(txt);
+  const btn = el("btnCopyCode");
+  const old = btn.textContent;
+  btn.textContent = "已复制到剪贴板 ✓";
+  setTimeout(() => { btn.textContent = old; }, 1600);
+});
+
+const vp = el("videoPlayer");
+vp.addEventListener("loadedmetadata", () => {
+  if (Number.isFinite(vp.duration) && vp.duration > 0) {
+    state.videoDuration = vp.duration;
+    renderActiveResult();
+  }
+});
+vp.addEventListener("timeupdate", () => {
+  const dur = Math.max(0.5, state.videoDuration || vp.duration || 8.0);
+  const pct = Math.min(100, Math.max(0, (vp.currentTime / dur) * 100));
+  el("playhead").style.left = `${pct}%`;
+  if (state.segmentStopAt != null && vp.currentTime >= state.segmentStopAt) {
+    vp.pause();
+    state.segmentStopAt = null;
+  }
+});
+
+// Initialize
+populateProviderControls();
+loadDefaultDemoVideo();
+</script>
+</body>
+</html>
