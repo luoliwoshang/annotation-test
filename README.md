@@ -1,6 +1,8 @@
 # 视频动作切点 API 离线体验与请求生成器 (Video Cutpoint Playground)
 
-纯静态、零后端依赖的**多模态大模型视频动作切点识别体验与请求体生成工具**（单文件 `index.html` 离线直开可用）。
+> **在线直接打开（GitHub Pages，免安装直连）**：**https://luoliwoshang.github.io/annotation-test/**
+
+纯静态、零后端依赖的**多模态大模型视频动作切点识别体验与请求体生成工具**（既支持上方链接在线直用，也支持下载单文件 `index.html` 本地离线双击打开）。
 
 适用于具身智能机器人操作视频、工业工序视频等**严肃时间轴切点场景**：内置标准物理切点规范示例，支持在浏览器本地导入任意单个 `.mp4` 视频自动转 `Base64` 直连七牛云 MaaS 双协议端点，并一键复制纯净请求体（Base64 留空供业务代码自行拼接）、`curl` 命令或 Python 脚本。
 
@@ -23,6 +25,9 @@
 ---
 
 ## 快速使用
+
+- **方式一 · 在线直接打开**：直接访问 **https://luoliwoshang.github.io/annotation-test/**
+- **方式二 · 本地离线打开**：
 
 ```bash
 git clone https://github.com/luoliwoshang/annotation-test.git
