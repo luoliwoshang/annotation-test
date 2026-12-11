@@ -479,7 +479,7 @@
       </div>
 
       <div class="video-stage">
-        <video id="videoPlayer" controls playsinline preload="metadata"></video>
+        <video id="videoPlayer" poster="./assets/aloha-cups-poster.jpg" controls playsinline preload="metadata"></video>
       </div>
 
       <div class="drop-bar" id="dropZone">
@@ -1248,6 +1248,7 @@ async function loadDefaultDemoVideo() {
   el("promptInput").value = CUPS_PROMPT;
 
   const v = el("videoPlayer");
+  v.poster = "./assets/aloha-cups-poster.jpg";
   let blob = null;
   for (const candidate of ["./assets/aloha-cups.mp4", DEMO_CDN_PRIMARY, DEMO_CDN_FALLBACK]) {
     try {
@@ -1294,6 +1295,7 @@ async function handleUserFile(file) {
   state.lastRawResponse = null;
 
   const v = el("videoPlayer");
+  v.removeAttribute("poster");
   v.src = URL.createObjectURL(file);
   el("btnResetDemo").style.display = "inline-flex";
   el("cupsSchemaBox").style.display = "none";

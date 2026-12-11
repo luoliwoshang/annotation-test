@@ -10,6 +10,12 @@
 
 面向**具身智能机器人采集视频、工业工序动作切分**等严肃时间轴标注场景的**纯静态单页测试工具**：无需部署任何后端服务，支持**直接用内置双臂机器人 Demo 开箱体验**，也支持**一键拖入你自己的 `.mp4` 视频**直连七牛云多模态网关（**Gemini Vertex 原生视频** & **豆包 Seed 原生视频**），并弹窗一键复制标准请求体与调用代码。
 
+<p align="center">
+  <a href="https://luoliwoshang.github.io/annotation-test/">
+    <img src="assets/playground-preview.png" alt="视频动作切点 API 体验台界面预览（点击进入在线体验）" width="100%" />
+  </a>
+</p>
+
 ---
 
 ## ⚡ 一键直达：两种方式即刻体验
